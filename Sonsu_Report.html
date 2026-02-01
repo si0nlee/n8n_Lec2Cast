@@ -1,0 +1,198 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Text Mining Foundations</title>
+    
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
+    
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+    <script>
+    window.MathJax = {
+      tex: { inlineMath: [['$', '$'], ['\(', '\)']], displayMath: [['$$', '$$']] },
+      svg: { fontCache: 'global' },
+      startup: { typeset: false } // 수동 실행을 위해 자동 시작 끔
+    };
+    </script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+
+    <style>
+        body { font-family: 'Pretendard', sans-serif; background: #f8f9fa; margin: 0; padding: 20px; color: #333; line-height: 1.6; }
+        .container { max-width: 800px; margin: 0 auto; }
+        
+        /* 헤더 스타일 */
+        .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; border-radius: 20px; text-align: center; margin-bottom: 25px; box-shadow: 0 10px 20px rgba(0,0,0,0.1); }
+        .header h1 { margin: 0; font-size: 26px; font-weight: 800; }
+        
+        /* 카드 박스 공통 스타일 */
+        .card { background: white; border-radius: 16px; padding: 25px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+        .card-title { font-size: 18px; font-weight: 700; color: #495057; border-bottom: 2px solid #f1f3f5; padding-bottom: 10px; margin-bottom: 15px; }
+
+        .audio-notice { background: #e7f5ff; color: #1971c2; padding: 15px; border-radius: 12px; text-align: center; border: 1px solid #a5d8ff; margin-bottom: 20px; }
+        
+        /* 수식 및 차트 박스 */
+        .math-box { overflow-x: auto; padding: 20px; background: #fff; border-radius: 8px; border: 1px solid #edf2f7; text-align: center; font-size: 1.2em; }
+        
+        /* 유튜브 링크 */
+        .yt-link { display: block; background: #f8f9fa; padding: 12px; margin-bottom: 8px; border-radius: 8px; text-decoration: none; color: #333; font-weight: 600; border: 1px solid #e9ecef; transition: 0.2s; }
+        .yt-link:hover { background: #ffe3e3; color: #c92a2a; border-color: #ffa8a8; }
+
+        /* 퀴즈 디자인 */
+        .quiz-item { margin-bottom: 20px; background: #f8f9fa; padding: 20px; border-radius: 12px; }
+        .quiz-q { font-weight: bold; margin-bottom: 10px; font-size: 1.1em; }
+        .quiz-opt { display: block; width: 100%; padding: 12px; margin-bottom: 6px; background: white; border: 1px solid #dee2e6; border-radius: 8px; text-align: left; cursor: pointer; transition: 0.2s; }
+        .quiz-opt:hover { background: #e9ecef; border-color: #adb5bd; }
+        .feedback { display: none; margin-top: 10px; padding: 10px; border-radius: 6px; font-weight: bold; }
+        .feedback.correct { background: #d3f9d8; color: #2b8a3e; }
+        .feedback.wrong { background: #fff5f5; color: #c92a2a; }
+        
+        /* 용어 사전 */
+        .glossary-item { padding: 10px 0; border-bottom: 1px solid #eee; }
+        .glossary-term { color: #5c7cfa; font-weight: bold; margin-right: 5px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎓 Text Mining Foundations</h1>
+            <p>난이도: 중급 | AI 코치 손수씨</p>
+        </div>
+
+        <div class="audio-notice">🎧 <a href="https://drive.google.com/file/d/1h5hdZSfV6BedL5AU8k5HcLZaCXSCfAaI/view?usp=drivesdk" target="_blank" style="text-decoration:none; color:#1971c2; font-weight:bold;">강의 오디오 듣기 (Google Drive) ▶</a></div>
+
+        <div class="card" style="border-left: 5px solid #ffd43b;">
+            <div class="card-title">💡 오늘의 학습 포인트</div>
+            <div style="font-weight:600; color:#e67700; font-size:1.1em;">"텍스트 마이닝의 핵심 개념과 전처리 단계를 이해하고, NLP 기술 적용 과정을 체계적으로 파악한다"</div>
+        </div>
+        
+        <div class="card">
+            <div class="card-title">📖 핵심 용어 사전</div>
+            
+                <div class="glossary-item">
+                    <span class="glossary-term">TF-IDF</span>
+                    <span>단어의 중요도를 문서 내 빈도와 전체 문서에서의 희귀성으로 계산하는 가중치</span>
+                </div>
+            
+                <div class="glossary-item">
+                    <span class="glossary-term">토픽 모델링</span>
+                    <span>문서 집합에서 숨겨진 주제를 자동으로 발견하는 통계적 모델</span>
+                </div>
+            
+                <div class="glossary-item">
+                    <span class="glossary-term">감성 분석</span>
+                    <span>텍스트에서 긍정/부정/중립 감정을 판별하는 NLP 기술</span>
+                </div>
+            
+        </div>
+
+        <div class="card">
+            <div class="card-title">📊 핵심 구조 시각화</div>
+            <div class="math-box">\text{TF-IDF} = \text{TF}(t,d) \times \text{IDF}(t,D) = \frac{\text{단어 } t \text{가 문서 } d \text{에 나타난 횟수}}{\text{문서 } d \text{의 총 단어 수}} \times \log\left(\frac{\text{전체 문서 수 } |D|}{\text{단어 } t \text{가 포함된 문서 수 } |\{d \in D: t \in d\}|}ight)</div>
+            <div style="text-align:center; margin-top:30px;">
+                <div class="mermaid">graph TD
+    A[텍스트 데이터] --> B[전처리]
+    B --> C[토큰화]
+    C --> D[정규화]
+    D --> E[형태소 분석]
+    E --> F[NLP 분석]
+    F --> G[TF-IDF 계산]
+    F --> H[토픽 모델링]
+    F --> I[감성 분석]
+    G --> J[벡터화]
+    H --> J
+    I --> J
+    J --> K[머신러닝 모델]
+    K --> L[결과 도출]</div>
+            </div>
+        </div>
+
+        <div class="card" style="background: #f3f0ff;">
+            <div class="card-title" style="color:#5f3dc4;">🤔 생각해보기</div>
+            <p style="margin:0; font-weight:600; color:#5f3dc4;">"TF-IDF와 토픽 모델링 결과를 결합할 때 발생할 수 있는 정보 왜곡 문제는 무엇이며, 어떻게 완화할 수 있을까요?"</p>
+        </div>
+
+        <div class="card">
+            <div class="card-title">📺 추천 학습 영상</div>
+            
+                <a href="https://www.youtube.com/results?search_query=text%20mining%20introduction" target="_blank" class="yt-link">
+                    ▶ Text Mining 기본 개념 <span style="font-size:0.8em; color:#868e96;">(text mining introduction)</span>
+                </a>
+            
+                <a href="https://www.youtube.com/results?search_query=tfidf%20calculation%20tutorial" target="_blank" class="yt-link">
+                    ▶ TF-IDF 계산 방법 <span style="font-size:0.8em; color:#868e96;">(tfidf calculation tutorial)</span>
+                </a>
+            
+                <a href="https://www.youtube.com/results?search_query=topic%20modeling%20lda%20example" target="_blank" class="yt-link">
+                    ▶ 토픽 모델링 실습 <span style="font-size:0.8em; color:#868e96;">(topic modeling lda example)</span>
+                </a>
+            
+        </div>
+
+        <div class="card">
+            <div class="card-title">📝 실전 퀴즈</div>
+            <div id="quiz-area"></div>
+        </div>
+    </div>
+
+    <script>
+        // ★ [핵심] 페이지 로드 완료 후 Mermaid와 MathJax를 강제로 실행시키는 코드
+        window.addEventListener('load', function() {
+            // 1. Mermaid (차트) 그리기
+            mermaid.initialize({ startOnLoad: true, securityLevel: 'loose' });
+            mermaid.init(undefined, document.querySelectorAll('.mermaid'));
+            
+            // 2. MathJax (수식) 그리기
+            if (window.MathJax) {
+                window.MathJax.typesetPromise();
+            }
+        });
+
+        // 퀴즈 기능 로직
+        const quizData = [{"question":"다음 중 텍스트 전처리 단계가 아닌 것은?","options":["토큰화","정규화","데이터 시각화","불용어 제거"],"answer":"데이터 시각화","explanation":"데이터 시각화는 전처리 후 분석 단계에서 수행되는 작업입니다"},{"question":"TF-IDF에서 IDF 계산이 반영하는 개념은?","options":["단어 빈도","문서 길이","단어 희귀성","문장 구조"],"answer":"단어 희귀성","explanation":"IDF는 단어가 전체 문서 집합에서 얼마나 드물게 나타나는지를 반영합니다"},{"question":"다음 중 비지도 학습 기반 텍스트 분석 기법이 아닌 것은?","options":["토픽 모델링","감성 분석","텍스트 클러스터링","단어 임베딩"],"answer":"감성 분석","explanation":"감성 분석은 일반적으로 지도 학습 방식으로 레이블이 있는 데이터로 수행됩니다"}];
+        const quizArea = document.getElementById('quiz-area');
+        
+        if (quizData && quizData.length > 0) {
+            quizData.forEach((q, i) => {
+                quizArea.innerHTML += `
+                    <div class="quiz-item" id="quiz-${i}">
+                        <div class="quiz-q">Q${i+1}. ${q.question}</div>
+                        ${q.options.map(opt => `
+                            <button class="quiz-opt" onclick="checkAnswer(${i}, '${opt.replace(/'/g, "\'")}', this)">${opt}</button>
+                        `).join('')}
+                        <div class="feedback wrong" id="fb-wrong-${i}">❌ 오답입니다. 다시 생각해보세요!</div>
+                        <div class="feedback correct" id="fb-correct-${i}">
+                            <strong>✅ 정답!</strong><br>${q.explanation}
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function checkAnswer(idx, selected, btn) {
+            const q = quizData[idx];
+            const isCorrect = selected.trim() === q.answer.trim();
+            const parent = document.getElementById('quiz-' + idx);
+            
+            // 초기화
+            const buttons = parent.getElementsByClassName('quiz-opt');
+            for(let b of buttons) { b.style.background = 'white'; b.style.color = '#333'; }
+
+            // 결과 표시
+            document.getElementById('fb-wrong-' + idx).style.display = isCorrect ? 'none' : 'block';
+            document.getElementById('fb-correct-' + idx).style.display = isCorrect ? 'block' : 'none';
+            
+            // 버튼 스타일 변경
+            if (isCorrect) {
+                btn.style.background = '#d3f9d8';
+                btn.style.color = '#2b8a3e';
+                btn.style.fontWeight = 'bold';
+            } else {
+                btn.style.background = '#ffe3e3';
+                btn.style.color = '#fa5252';
+            }
+        }
+    </script>
+</body>
+</html>

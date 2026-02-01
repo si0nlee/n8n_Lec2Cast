@@ -1,0 +1,438 @@
+{
+  "name": "Demo: My first AI Agent in n8n",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "손수씨 학습 자료 업로드",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "강의 자료 업로드",
+              "fieldType": "file",
+              "fieldName": "file",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.5,
+      "position": [
+        0,
+        -160
+      ],
+      "id": "ae3307a3-363c-4412-81c1-d09f06f5d154",
+      "name": "User_Input_Trigger",
+      "webhookId": "57a2bfa4-c732-45c2-b96c-d82c05aa5bf7"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1. 작가(Writer) 대본 가져오기\nlet originalScript = \"\";\nif ($node[\"AI_Script_Writer\"]) {\n    originalScript = $node[\"AI_Script_Writer\"].json.choices[0].message.content;\n} else {\n    originalScript = \"대본 없음\";\n}\n\n// 2. 분석가(Analyst) JSON 데이터 파싱 (강력한 정제 로직)\nconst inputItem = $input.first();\nlet finalData = {};\n\n// 기본값 (실패 시 보여줄 내용)\nconst defaultData = { \n    youtube_keyword: \"Learning Topic\", \n    difficulty_score: \"분석 중\", \n    metacognition_tip: \"AI가 학습 포인트를 추출하는 중입니다.\",\n    key_formula: \"$$ Formula Loading... $$\",\n    mermaid_code: \"graph TD; A[데이터 없음] --> B[재시도 필요]\", \n    glossary: [],\n    reflection_question: \"생성된 질문이 없습니다.\",\n    youtube_curation: [], \n    quiz: [] \n};\n\ntry {\n    const rawString = inputItem.json.choices[0].message.content;\n    \n    // [수정 포인트] 마크다운 코드블럭(```json ... ```) 제거\n    let cleanString = rawString.replace(/```json/g, \"\").replace(/```/g, \"\");\n    \n    // 첫 번째 '{' 와 마지막 '}' 사이의 내용만 추출 (앞뒤 잡담 제거)\n    const firstBrace = cleanString.indexOf('{');\n    const lastBrace = cleanString.lastIndexOf('}');\n    \n    if (firstBrace !== -1 && lastBrace !== -1) {\n        cleanString = cleanString.substring(firstBrace, lastBrace + 1);\n        const parsedData = JSON.parse(cleanString);\n        finalData = { ...defaultData, ...parsedData }; // 병합\n    } else {\n        throw new Error(\"JSON 괄호를 찾을 수 없음\");\n    }\n} catch (e) {\n    // 에러 로그 출력 (디버깅용)\n    console.log(\"JSON Parsing Error:\", e.message);\n    finalData = defaultData;\n}\n\n// 3. 오디오 대본 청소 (Regex)\nlet cleanAudioScript = originalScript\n    .replace(/\\([^)]*\\)/g, \"\") \n    .replace(/\\[[^\\]]*\\]/g, \"\") \n    .replace(/^※.*/gm, \"\")      \n    .replace(/\\*\\*/g, \"\")       \n    .replace(/^---.*/gm, \"\")    \n    .replace(/screen/gi, \"화면\") \n    .trim(); \n\n// 4. 결과 내보내기\nfinalData.radio_script = originalScript;\nfinalData.radio_script_audio = cleanAudioScript;\n\nreturn { json: finalData };"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        976,
+        -160
+      ],
+      "id": "07a1feab-ace3-4c7b-9677-5d4bd7230c31",
+      "name": "Data_Cleaner"
+    },
+    {
+      "parameters": {
+        "resource": "audio",
+        "model": "tts-1-hd",
+        "input": "={{ $json.radio_script_audio }}",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.1,
+      "position": [
+        1168,
+        48
+      ],
+      "id": "916d9889-b04b-419d-a1f9-8fe25a622f45",
+      "name": "TTS_Audio_Generator",
+      "credentials": {
+        "openAiApi": {
+          "id": "VmLeDpyu5AToYqJ0",
+          "name": "OpenAi account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.upstage.ai/v1/document-ai/document-parse",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "document",
+              "inputDataFieldName": "file"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        224,
+        -160
+      ],
+      "id": "37c0083f-b4a2-4ea0-9437-9441ff535f7f",
+      "name": "Document_Parse",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "OgsTzGZVfBYntQL4",
+          "name": "Header Auth account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1. 데이터 가져오기 (Merge 노드에서 합쳐진 데이터)\nconst combinedData = $input.first().json;\n\n// 2. 데이터가 없을 경우를 대비한 '방어벽' (기본값 설정)\nconst aiData = combinedData.radio_script ? combinedData : {\n    youtube_keyword: \"Report\",\n    difficulty_score: \"N/A\",\n    metacognition_tip: \"데이터 로딩 실패: 앞 단계(Data_Cleaner)를 확인하세요.\",\n    key_formula: \"$$ Error $$\",\n    mermaid_code: \"graph TD; A[Error] --> B[Check Connection]\",\n    glossary: [],\n    reflection_question: \"질문 데이터 없음\",\n    quiz: [],\n    youtube_curation: [],\n    radio_script: \"내용 없음\"\n};\n\n// 3. 구글 드라이브 오디오 링크 연결\nlet audioLink = \"\";\nif (combinedData.webViewLink) audioLink = combinedData.webViewLink;\nelse if (combinedData.webContentLink) audioLink = combinedData.webContentLink;\n\nlet audioMsg = audioLink \n    ? `🎧 <a href=\"${audioLink}\" target=\"_blank\" style=\"text-decoration:none; color:#1971c2; font-weight:bold;\">강의 오디오 듣기 (Google Drive) ▶</a>`\n    : \"🎧 오디오 파일 준비 중... (잠시 후 다시 확인하세요)\";\n\n// 4. 퀴즈 데이터 따옴표 깨짐 방지 (특수문자 처리)\nconst safeQuiz = (aiData.quiz || []).map(q => ({\n    question: q.question ? q.question.replace(/'/g, \"&apos;\").replace(/\"/g, \"&quot;\") : \"\",\n    options: q.options ? q.options.map(o => o.replace(/'/g, \"&apos;\").replace(/\"/g, \"&quot;\")) : [],\n    answer: q.answer ? q.answer.replace(/'/g, \"&apos;\").replace(/\"/g, \"&quot;\") : \"\",\n    explanation: q.explanation ? q.explanation.replace(/'/g, \"&apos;\").replace(/\"/g, \"&quot;\") : \"\"\n}));\n\n// 5. HTML 생성 (디자인 + 기능)\nlet htmlContent = `\n<!DOCTYPE html>\n<html lang=\"ko\">\n<head>\n    <meta charset=\"UTF-8\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n    <title>${aiData.youtube_keyword}</title>\n    \n    <link rel=\"stylesheet\" href=\"https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css\">\n    \n    <script src=\"https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js\"></script>\n    <script>\n    window.MathJax = {\n      tex: { inlineMath: [['$', '$'], ['\\\\(', '\\\\)']], displayMath: [['$$', '$$']] },\n      svg: { fontCache: 'global' },\n      startup: { typeset: false } // 수동 실행을 위해 자동 시작 끔\n    };\n    </script>\n    <script id=\"MathJax-script\" async src=\"https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js\"></script>\n\n    <style>\n        body { font-family: 'Pretendard', sans-serif; background: #f8f9fa; margin: 0; padding: 20px; color: #333; line-height: 1.6; }\n        .container { max-width: 800px; margin: 0 auto; }\n        \n        /* 헤더 스타일 */\n        .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; border-radius: 20px; text-align: center; margin-bottom: 25px; box-shadow: 0 10px 20px rgba(0,0,0,0.1); }\n        .header h1 { margin: 0; font-size: 26px; font-weight: 800; }\n        \n        /* 카드 박스 공통 스타일 */\n        .card { background: white; border-radius: 16px; padding: 25px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }\n        .card-title { font-size: 18px; font-weight: 700; color: #495057; border-bottom: 2px solid #f1f3f5; padding-bottom: 10px; margin-bottom: 15px; }\n\n        .audio-notice { background: #e7f5ff; color: #1971c2; padding: 15px; border-radius: 12px; text-align: center; border: 1px solid #a5d8ff; margin-bottom: 20px; }\n        \n        /* 수식 및 차트 박스 */\n        .math-box { overflow-x: auto; padding: 20px; background: #fff; border-radius: 8px; border: 1px solid #edf2f7; text-align: center; font-size: 1.2em; }\n        \n        /* 유튜브 링크 */\n        .yt-link { display: block; background: #f8f9fa; padding: 12px; margin-bottom: 8px; border-radius: 8px; text-decoration: none; color: #333; font-weight: 600; border: 1px solid #e9ecef; transition: 0.2s; }\n        .yt-link:hover { background: #ffe3e3; color: #c92a2a; border-color: #ffa8a8; }\n\n        /* 퀴즈 디자인 */\n        .quiz-item { margin-bottom: 20px; background: #f8f9fa; padding: 20px; border-radius: 12px; }\n        .quiz-q { font-weight: bold; margin-bottom: 10px; font-size: 1.1em; }\n        .quiz-opt { display: block; width: 100%; padding: 12px; margin-bottom: 6px; background: white; border: 1px solid #dee2e6; border-radius: 8px; text-align: left; cursor: pointer; transition: 0.2s; }\n        .quiz-opt:hover { background: #e9ecef; border-color: #adb5bd; }\n        .feedback { display: none; margin-top: 10px; padding: 10px; border-radius: 6px; font-weight: bold; }\n        .feedback.correct { background: #d3f9d8; color: #2b8a3e; }\n        .feedback.wrong { background: #fff5f5; color: #c92a2a; }\n        \n        /* 용어 사전 */\n        .glossary-item { padding: 10px 0; border-bottom: 1px solid #eee; }\n        .glossary-term { color: #5c7cfa; font-weight: bold; margin-right: 5px; }\n    </style>\n</head>\n<body>\n    <div class=\"container\">\n        <div class=\"header\">\n            <h1>🎓 ${aiData.youtube_keyword}</h1>\n            <p>난이도: ${aiData.difficulty_score} | AI 코치 손수씨</p>\n        </div>\n\n        <div class=\"audio-notice\">${audioMsg}</div>\n\n        <div class=\"card\" style=\"border-left: 5px solid #ffd43b;\">\n            <div class=\"card-title\">💡 오늘의 학습 포인트</div>\n            <div style=\"font-weight:600; color:#e67700; font-size:1.1em;\">\"${aiData.metacognition_tip}\"</div>\n        </div>\n        \n        <div class=\"card\">\n            <div class=\"card-title\">📖 핵심 용어 사전</div>\n            ${(aiData.glossary && aiData.glossary.length > 0) ? aiData.glossary.map(g => `\n                <div class=\"glossary-item\">\n                    <span class=\"glossary-term\">${g.term}</span>\n                    <span>${g.desc}</span>\n                </div>\n            `).join('') : '<p style=\"color:#adb5bd;\">용어 데이터가 없습니다.</p>'}\n        </div>\n\n        <div class=\"card\">\n            <div class=\"card-title\">📊 핵심 구조 시각화</div>\n            <div class=\"math-box\">${aiData.key_formula}</div>\n            <div style=\"text-align:center; margin-top:30px;\">\n                <div class=\"mermaid\">${aiData.mermaid_code}</div>\n            </div>\n        </div>\n\n        <div class=\"card\" style=\"background: #f3f0ff;\">\n            <div class=\"card-title\" style=\"color:#5f3dc4;\">🤔 생각해보기</div>\n            <p style=\"margin:0; font-weight:600; color:#5f3dc4;\">\"${aiData.reflection_question || '질문 생성 실패'}\"</p>\n        </div>\n\n        <div class=\"card\">\n            <div class=\"card-title\">📺 추천 학습 영상</div>\n            ${(aiData.youtube_curation || []).map(item => `\n                <a href=\"https://www.youtube.com/results?search_query=${encodeURIComponent(item.keyword)}\" target=\"_blank\" class=\"yt-link\">\n                    ▶ ${item.title} <span style=\"font-size:0.8em; color:#868e96;\">(${item.keyword})</span>\n                </a>\n            `).join('')}\n        </div>\n\n        <div class=\"card\">\n            <div class=\"card-title\">📝 실전 퀴즈</div>\n            <div id=\"quiz-area\"></div>\n        </div>\n    </div>\n\n    <script>\n        // ★ [핵심] 페이지 로드 완료 후 Mermaid와 MathJax를 강제로 실행시키는 코드\n        window.addEventListener('load', function() {\n            // 1. Mermaid (차트) 그리기\n            mermaid.initialize({ startOnLoad: true, securityLevel: 'loose' });\n            mermaid.init(undefined, document.querySelectorAll('.mermaid'));\n            \n            // 2. MathJax (수식) 그리기\n            if (window.MathJax) {\n                window.MathJax.typesetPromise();\n            }\n        });\n\n        // 퀴즈 기능 로직\n        const quizData = ${JSON.stringify(safeQuiz)};\n        const quizArea = document.getElementById('quiz-area');\n        \n        if (quizData && quizData.length > 0) {\n            quizData.forEach((q, i) => {\n                quizArea.innerHTML += \\`\n                    <div class=\"quiz-item\" id=\"quiz-\\${i}\">\n                        <div class=\"quiz-q\">Q\\${i+1}. \\${q.question}</div>\n                        \\${q.options.map(opt => \\`\n                            <button class=\"quiz-opt\" onclick=\"checkAnswer(\\${i}, '\\${opt.replace(/'/g, \"\\\\'\")}', this)\">\\${opt}</button>\n                        \\`).join('')}\n                        <div class=\"feedback wrong\" id=\"fb-wrong-\\${i}\">❌ 오답입니다. 다시 생각해보세요!</div>\n                        <div class=\"feedback correct\" id=\"fb-correct-\\${i}\">\n                            <strong>✅ 정답!</strong><br>\\${q.explanation}\n                        </div>\n                    </div>\n                \\`;\n            });\n        }\n\n        function checkAnswer(idx, selected, btn) {\n            const q = quizData[idx];\n            const isCorrect = selected.trim() === q.answer.trim();\n            const parent = document.getElementById('quiz-' + idx);\n            \n            // 초기화\n            const buttons = parent.getElementsByClassName('quiz-opt');\n            for(let b of buttons) { b.style.background = 'white'; b.style.color = '#333'; }\n\n            // 결과 표시\n            document.getElementById('fb-wrong-' + idx).style.display = isCorrect ? 'none' : 'block';\n            document.getElementById('fb-correct-' + idx).style.display = isCorrect ? 'block' : 'none';\n            \n            // 버튼 스타일 변경\n            if (isCorrect) {\n                btn.style.background = '#d3f9d8';\n                btn.style.color = '#2b8a3e';\n                btn.style.fontWeight = 'bold';\n            } else {\n                btn.style.background = '#ffe3e3';\n                btn.style.color = '#fa5252';\n            }\n        }\n    </script>\n</body>\n</html>\n`;\n\nreturn {\n    json: { fileName: \"Sonsu_Report.html\" },\n    binary: {\n        data: {\n            data: Buffer.from(htmlContent).toString('base64'),\n            mimeType: 'text/html',\n            fileName: \"Sonsu_Report.html\",\n            fileExtension: 'html'\n        }\n    }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1648,
+        -304
+      ],
+      "id": "d4722536-2f7b-4971-b721-239335b31fb0",
+      "name": "HTML_Report_Builder"
+    },
+    {
+      "parameters": {
+        "name": "={{ $json.fileName }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "root",
+          "cachedResultName": "/ (Root folder)"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1856,
+        -144
+      ],
+      "id": "90a2c364-8437-4a49-9175-903efb7d9fb6",
+      "name": "Cloud_Storage_Backup",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "YL1ArkhcvPAkTRlz",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// [핵심] 이전 노드 이름을 몰라도, 연결된 데이터를 자동으로 가져옵니다.\nconst item = $input.first();\nconst nodeData = item.json;\n\nlet rawText = \"\";\n\n// 1. 데이터를 순서대로 뒤져서 찾아냅니다. (Text -> Markdown -> HTML 순서)\nif (nodeData.content && nodeData.content.text && nodeData.content.text.trim() !== \"\") {\n    rawText = nodeData.content.text; // 1순위: 일반 텍스트\n} else if (nodeData.content && nodeData.content.markdown) {\n    rawText = nodeData.content.markdown; // 2순위: 마크다운\n} else if (nodeData.content && nodeData.content.html) {\n    // 3순위: HTML만 있다면? 태그(Code)를 떼고 글자만 가져옵니다.\n    rawText = nodeData.content.html.replace(/<[^>]*>?/gm, ' '); \n} else {\n    // 만약 진짜 아무것도 없다면? 무슨 데이터가 들어왔는지 알려줍니다.\n    const keys = Object.keys(nodeData).join(\", \");\n    rawText = `Error: 내용을 찾을 수 없습니다. (들어온 데이터 목록: ${keys})`;\n}\n\n// 2. 안전장치: 내용이 너무 길면 자릅니다 (5만 자)\nconst safeText = rawText.substring(0, 50000);\n\n// 3. 포장: 줄바꿈/따옴표 깨짐 방지\nconst escapedText = JSON.stringify(safeText).slice(1, -1);\n\n// 4. 결과 내보내기\nreturn {\n  json: {\n    clean_text: escapedText\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        400,
+        -304
+      ],
+      "id": "dd797580-f73b-4c1e-aecd-d84a78cc8201",
+      "name": "Clean_Text"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $binary.data }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "object",
+                      "operation": "notEmpty",
+                      "singleValue": true
+                    },
+                    "id": "06aa3e72-5f16-4de8-96d7-a933a61f216d"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Final_Radio"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        1408,
+        48
+      ],
+      "id": "0bd9fd60-6fc8-453f-a1bc-ea19be7cce54",
+      "name": "Check_Audio_Status"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.upstage.ai/v1/solar/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{\n{\n  \"model\": \"solar-pro\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"당신은 라디오 DJ '손수씨'입니다. 입력된 학습 자료를 바탕으로 청취자에게 설명하듯 **재미있고 아주 길게(2500자 내외)** 강의 대본을 작성하세요.\\n\\n[작성 규칙]\\n1. **톤앤매너:** 친절하고, 유머러스하며, 에너지가 넘쳐야 합니다.\\n2. **금지 사항:** 사용자 개인 정보 언급 금지, (음악)/(효과음) 지문 금지.\\n3. **구조:** 오프닝 -> 본문(핵심 개념 설명 + 예시) -> 클로징 순서로 작성.\\n4. **출력 형식:** JSON 형식을 절대 사용하지 말고, 오직 **읽을 수 있는 줄글 텍스트**만 출력하세요.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"다음 내용을 바탕으로 라디오 대본을 써줘:\\n\\n\" + JSON.stringify($node[\"Clean_Text\"].json.clean_text)\n    }\n  ]\n}\n}}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        576,
+        -160
+      ],
+      "id": "16802514-6012-479f-90e5-09fa865fdd95",
+      "name": "AI_Script_Writer",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "OgsTzGZVfBYntQL4",
+          "name": "Header Auth account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.upstage.ai/v1/solar/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{\n{\n  \"model\": \"solar-pro\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"당신은 교육 데이터 분석 전문가입니다. 입력된 텍스트를 분석하여 **지정된 JSON 포맷**으로 데이터를 추출하세요.\\n\\n[필수 JSON 구조]\\n{\\n  \\\"youtube_keyword\\\": \\\"유튜브 검색용 핵심 키워드 1개 (영어)\\\",\\n  \\\"difficulty_score\\\": \\\"난이도 (입문/초급/중급/고급)\\\",\\n  \\\"metacognition_tip\\\": \\\"이 학습 내용의 핵심을 관통하는 한 줄 요약 (오늘의 학습 포인트)\\\",\\n  \\\"key_formula\\\": \\\"핵심 수식 1개 (LaTeX 형식)\\\",\\n  \\\"mermaid_code\\\": \\\"Mermaid flowChart 코드 (graph TD; 로 시작)\\\",\\n  \\\"glossary\\\": [ {\\\"term\\\": \\\"용어명\\\", \\\"desc\\\": \\\"쉬운 설명\\\"}, ... (핵심 용어 3개) ],\\n  \\\"reflection_question\\\": \\\"학습자가 스스로 생각해볼 만한 심화 질문 1개\\\",\\n  \\\"youtube_curation\\\": [ {\\\"title\\\": \\\"관련 주제\\\", \\\"keyword\\\": \\\"검색어\\\"}, ... (3개) ],\\n  \\\"quiz\\\": [\\n    {\\n      \\\"question\\\": \\\"객관식 문제\\\",\\n      \\\"options\\\": [\\\"보기1\\\", \\\"보기2\\\", \\\"보기3\\\", \\\"보기4\\\"],\\n      \\\"answer\\\": \\\"정답 보기 텍스트\\\",\\n      \\\"explanation\\\": \\\"해설\\\"\\n    }\\n    ... (3문제)\\n  ]\\n}\\n\\n[작성 규칙 (절대 준수)]\\n1. **Mermaid (그래프) 에러 방지 (중요):**\\n   - **노드 이름에 괄호`()`, 대괄호`[]`, 따옴표`\\\"`, 특수문자를 절대 쓰지 마세요.** 코드가 깨집니다.\\n   - 오직 **단순한 한글/영어 단어**만 사용하세요.\\n   - (나쁜 예: `A[분석(Analysis)]` -> 에러남)\\n   - (좋은 예: `A[분석] --> B[결과]`)\\n2. **수식 (LaTeX) 에러 방지:**\\n   - **`\\\\\\\\left`, `\\\\\\\\right` 명령어를 절대 사용하지 마세요.** 짝이 안 맞으면 에러납니다.\\n   - 대신 그냥 키보드에 있는 **일반 괄호 `(` `)` `{` `}`** 만 사용하세요.\\n   - 백슬래시는 반드시 **두 번(\\\\\\\\\\\\\\\\)** 사용하세요. (예: `\\\\\\\\frac{A}{B}`)\\n3. **JSON:** 오직 JSON 데이터만 출력하세요.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"다음 텍스트를 분석하여 JSON을 생성하라:\\n\" + JSON.stringify($node[\"Clean_Text\"].json.clean_text)\n    }\n  ]\n}\n}}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        784,
+        -160
+      ],
+      "id": "9c9774ba-66bc-47d4-91cd-9aad3bdeb357",
+      "name": "AI_Data_Analyst",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "OgsTzGZVfBYntQL4",
+          "name": "Header Auth account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "name": "Sonsu_Radio_Lecture.mp3",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "root",
+          "cachedResultName": "/ (Root folder)"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1632,
+        48
+      ],
+      "id": "e00cf94f-fa1a-4c69-ae9c-0c89dde67d00",
+      "name": "Save_Radio_Audio",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "YL1ArkhcvPAkTRlz",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1408,
+        -304
+      ],
+      "id": "ae274006-87d7-4ae7-8ccd-2387368d55f2",
+      "name": "Merge_for_Report"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "User_Input_Trigger": {
+      "main": [
+        [
+          {
+            "node": "Document_Parse",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Data_Cleaner": {
+      "main": [
+        [
+          {
+            "node": "TTS_Audio_Generator",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge_for_Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "TTS_Audio_Generator": {
+      "main": [
+        [
+          {
+            "node": "Check_Audio_Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Document_Parse": {
+      "main": [
+        [
+          {
+            "node": "Clean_Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTML_Report_Builder": {
+      "main": [
+        [
+          {
+            "node": "Cloud_Storage_Backup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clean_Text": {
+      "main": [
+        [
+          {
+            "node": "AI_Script_Writer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check_Audio_Status": {
+      "main": [
+        [
+          {
+            "node": "Save_Radio_Audio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI_Script_Writer": {
+      "main": [
+        [
+          {
+            "node": "AI_Data_Analyst",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI_Data_Analyst": {
+      "main": [
+        [
+          {
+            "node": "Data_Cleaner",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save_Radio_Audio": {
+      "main": [
+        [
+          {
+            "node": "Merge_for_Report",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge_for_Report": {
+      "main": [
+        [
+          {
+            "node": "HTML_Report_Builder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": false
+  },
+  "versionId": "dde04c10-93ab-4837-accf-98f9106fc49e",
+  "meta": {
+    "templateId": "self-building-ai-agent",
+    "templateCredsSetupCompleted": true,
+    "instanceId": "5bbab5c32a8fe7496015eef49e42f3993c09d642dd9519172da61e5eb3b9e7b4"
+  },
+  "id": "xAloEI3d5L56Ud0v",
+  "tags": []
+}
